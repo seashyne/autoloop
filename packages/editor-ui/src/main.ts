@@ -61,7 +61,7 @@ async function boot(): Promise<void> {
   executions.connect();
   void executions.loadHistory();
 
-  installShortcuts(topbar);
+  installShortcuts(topbar, canvas, store);
 }
 
 /** Restores the theme the user picked last time. */
@@ -76,17 +76,51 @@ function applyStoredTheme(): void {
   }
 }
 
-/** ⌘S saves the workflow, ⌘↵ runs it. */
-function installShortcuts(topbar: Topbar): void {
+/**
+ * Keyboard shortcuts.
+ *
+ * ⌘S saves · ⌘↵ runs · ⌘Z / ⌘⇧Z undo / redo · ⌘C / ⌘V copy / paste · ⌘D duplicate
+ */
+function installShortcuts(topbar: Topbar, canvas: CanvasView, store: Store): void {
   document.addEventListener('keydown', (event) => {
     if (!(event.metaKey || event.ctrlKey)) return;
     const key = event.key.toLowerCase();
+
     if (key === 's') {
       event.preventDefault();
       void topbar.save();
-    } else if (key === 'enter') {
+      return;
+    }
+    if (key === 'enter') {
       event.preventDefault();
       void topbar.run();
+      return;
+    }
+    if (key === 'z') {
+      event.preventDefault();
+      const done = event.shiftKey ? store.redo() : store.undo();
+      if (!done) toast(event.shiftKey ? 'Nothing to redo' : 'Nothing to undo', 'info', 1500);
+      return;
+    }
+    if (key === 'y') {
+      event.preventDefault();
+      if (!store.redo()) toast('Nothing to redo', 'info', 1500);
+      return;
+    }
+    if (key === 'c') {
+      event.preventDefault();
+      canvas.copySelection();
+      return;
+    }
+    if (key === 'v') {
+      event.preventDefault();
+      canvas.pasteClipboard();
+      return;
+    }
+    if (key === 'd') {
+      event.preventDefault();
+      canvas.duplicateSelection();
+      return;
     }
   });
 }

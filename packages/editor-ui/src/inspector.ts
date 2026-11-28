@@ -108,6 +108,8 @@ export class Inspector {
     for (const [keys, action] of [
       ['⌘S', 'Save the workflow'],
       ['⌘↵', 'Run the workflow'],
+      ['⌘Z', 'Undo · ⌘⇧Z redo'],
+      ['⌘C / ⌘V', 'Copy / paste the selected node'],
       ['Del', 'Delete the selected node'],
       ['drag', 'Move a node / connect ports'],
     ] as const) {
@@ -181,7 +183,7 @@ export class Inspector {
 
   private commit(node: WorkflowNode, name: string, value: unknown): void {
     node.parameters[name] = value;
-    this.store.emit('nodes');
+    this.store.commit();
   }
 
   private renderNameField(node: WorkflowNode): HTMLElement {
@@ -193,7 +195,7 @@ export class Inspector {
       const workflow = this.store.workflow;
       if (!workflow) return;
       renameNode(workflow, node.id, input.value);
-      this.store.emit('nodes');
+      this.store.commit();
     });
     field.appendChild(input);
     return field;
@@ -229,7 +231,7 @@ export class Inspector {
     errorSelect.value = node.onError ?? 'stopWorkflow';
     errorSelect.addEventListener('change', () => {
       node.onError = errorSelect.value as WorkflowNode['onError'];
-      this.store.emit('nodes');
+      this.store.commit();
     });
     errorWrap.appendChild(errorSelect);
     wrapper.appendChild(errorWrap);
@@ -240,7 +242,7 @@ export class Inspector {
     disabledInput.checked = node.disabled === true;
     disabledInput.addEventListener('change', () => {
       node.disabled = disabledInput.checked;
-      this.store.emit('nodes');
+      this.store.commit();
     });
     const disabledLabel = el('label', 'field-label', 'Disabled');
     disabledWrap.append(disabledInput, disabledLabel);

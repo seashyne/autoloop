@@ -40,6 +40,13 @@ export class Store {
 
   private listeners = new Map<StoreEvent, Set<Listener>>();
 
+  /* undo / redo ---------------------------------------------------- */
+  private past: string[] = [];
+  private future: string[] = [];
+
+  /** Nodes copied to the clipboard (editor level, not the system one). */
+  clipboard: WorkflowNode[] = [];
+
   on(event: StoreEvent, listener: Listener): () => void {
     const set = this.listeners.get(event) ?? new Set<Listener>();
     this.listeners.set(event, set);
@@ -78,8 +85,72 @@ export class Store {
     this.selectedNodeId = null;
     this.nodeStatus.clear();
     this.logs = [];
+    this.resetHistory();
     this.emit('workflow');
     this.emit('selection');
+  }
+
+  /* ---------------------------------------------------------------- */
+  /* Undo / redo                                                       */
+  /* ---------------------------------------------------------------- */
+
+  /** The serialised graph — nodes and connections. */
+  private snapshot(): string {
+    return JSON.stringify({
+      nodes: this.workflow?.nodes ?? [],
+      connections: this.workflow?.connections ?? {},
+    });
+  }
+
+  private applySnapshot(snapshot: string): void {
+    if (!this.workflow) return;
+    const parsed = JSON.parse(snapshot) as { nodes: WorkflowNode[]; connections: Workflow['connections'] };
+    this.workflow.nodes = parsed.nodes;
+    this.workflow.connections = parsed.connections;
+    this.emit('nodes');
+  }
+
+  /** Starts the history with the state the workflow was loaded in. */
+  resetHistory(): void {
+    this.past = this.workflow ? [this.snapshot()] : [];
+    this.future = [];
+  }
+
+  /**
+   * Records the current graph as a history entry.
+   *
+   * Call it *after* a change — undo then steps back to the previous entry.
+   */
+  commit(): void {
+    if (!this.workflow) return;
+    const snapshot = this.snapshot();
+    if (this.past[this.past.length - 1] === snapshot) return;
+    this.past.push(snapshot);
+    if (this.past.length > 200) this.past.shift();
+    this.future = [];
+    this.emit('nodes');
+  }
+
+  canUndo(): boolean {
+    return this.past.length > 1;
+  }
+
+  canRedo(): boolean {
+    return this.future.length > 0;
+  }
+
+  undo(): boolean {
+    if (!this.canUndo()) return false;
+    this.future.push(this.past.pop()!);
+    this.applySnapshot(this.past[this.past.length - 1]!);
+    return true;
+  }
+
+  redo(): boolean {
+    if (!this.canRedo()) return false;
+    this.past.push(this.future.pop()!);
+    this.applySnapshot(this.past[this.past.length - 1]!);
+    return true;
   }
 
   setWorkflows(workflows: WorkflowSummary[]): void {

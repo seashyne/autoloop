@@ -430,7 +430,7 @@ export class CanvasView implements NodePlacer {
     const up = () => {
       document.removeEventListener('mousemove', move);
       document.removeEventListener('mouseup', up);
-      if (moved) this.store.emit('nodes');
+      if (moved) this.store.commit();
     };
     document.addEventListener('mousemove', move);
     document.addEventListener('mouseup', up);
@@ -479,7 +479,7 @@ export class CanvasView implements NodePlacer {
       return;
     }
     if (connectNodes(workflow, source.name, outputIndex, target.name)) {
-      this.store.emit('nodes');
+      this.store.commit();
       toast(`Connected ${source.name} → ${target.name}`, 'success', 3000);
     }
   }
@@ -491,7 +491,7 @@ export class CanvasView implements NodePlacer {
     const node = this.store.findNode(nodeId);
     removeNode(workflow, nodeId);
     if (this.store.selectedNodeId === nodeId) this.store.select(null);
-    this.store.emit('nodes');
+    this.store.commit();
     toast(`Deleted node ${node?.name ?? ''}`.trim(), 'info', 3000);
   }
 
@@ -499,7 +499,7 @@ export class CanvasView implements NodePlacer {
     const workflow = this.store.workflow;
     if (!workflow) return;
     disconnect(workflow, sourceName, outputIndex, targetName);
-    this.store.emit('nodes');
+    this.store.commit();
     toast(`Removed connection ${sourceName} → ${targetName}`, 'info', 3000);
   }
 
@@ -524,7 +524,7 @@ export class CanvasView implements NodePlacer {
     const node = this.store.findNode(selectedId);
     removeNode(workflow, selectedId);
     this.store.select(null);
-    this.store.emit('nodes');
+    this.store.commit();
     toast(`Deleted node ${node?.name ?? ''}`.trim(), 'info', 3000);
   }
 
@@ -541,7 +541,7 @@ export class CanvasView implements NodePlacer {
       const workflow = this.store.workflow;
       if (workflow) {
         renameNode(workflow, nodeId, input.value);
-        this.store.emit('nodes');
+        this.store.commit();
       }
     };
     input.addEventListener('blur', commit);
@@ -586,8 +586,54 @@ export class CanvasView implements NodePlacer {
       }
     }
     workflow.nodes.push(node);
-    this.store.emit('nodes');
+    this.store.commit();
     this.store.select(node.id);
+  }
+
+  /* ---------------------------------------------------------------- */
+  /* Clipboard                                                         */
+  /* ---------------------------------------------------------------- */
+
+  /** Copies the selected node into the editor clipboard. */
+  copySelection(): boolean {
+    const node = this.store.selectedNode();
+    if (!node) return false;
+    this.store.clipboard = [JSON.parse(JSON.stringify(node)) as WorkflowNode];
+    toast(`Copied "${node.name}"`, 'info', 2000);
+    return true;
+  }
+
+  /** Pastes the clipboard as a copy, slightly offset from the original. */
+  pasteClipboard(): boolean {
+    const workflow = this.store.workflow;
+    if (!workflow || this.store.clipboard.length === 0) return false;
+
+    const created: WorkflowNode[] = [];
+    for (const source of this.store.clipboard) {
+      this.idCounter += 1;
+      const node: WorkflowNode = {
+        ...(JSON.parse(JSON.stringify(source)) as WorkflowNode),
+        id: `node-${Date.now().toString(36)}-${this.idCounter.toString(36)}`,
+        name: uniqueNodeName(workflow, source.name),
+        position: [source.position[0] + 40, source.position[1] + 40],
+      };
+      workflow.nodes.push(node);
+      created.push(node);
+    }
+
+    this.store.commit();
+    const last = created[created.length - 1];
+    if (last) this.store.select(last.id);
+    toast(`Pasted "${last?.name ?? 'node'}"`, 'success', 2000);
+    return true;
+  }
+
+  /** Duplicates the selected node in place. */
+  duplicateSelection(): boolean {
+    const node = this.store.selectedNode();
+    if (!node) return false;
+    this.store.clipboard = [JSON.parse(JSON.stringify(node)) as WorkflowNode];
+    return this.pasteClipboard();
   }
 
   /* ---------------------------------------------------------------- */
