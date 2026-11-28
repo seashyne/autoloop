@@ -1,3 +1,4 @@
+import { nodeGlyph } from './nodeicons.js';
 import { connectNodes, disconnect, removeNode, renameNode, uniqueNodeName } from './state.js';
 import type { Store } from './state.js';
 import type { NodeDescriptor, WorkflowNode } from './types.js';
@@ -7,33 +8,6 @@ const SVG_NS = 'http://www.w3.org/2000/svg';
 const MIN_SCALE = 0.25;
 const MAX_SCALE = 2;
 const DRAG_THRESHOLD = 4;
-
-/** Unicode stand-ins for the Font Awesome glyphs the server advertises (no CDN allowed). */
-const ICONS: Record<string, string> = {
-  'fa-solid-play': '▶',
-  'fa-solid-clock': '◷',
-  'fa-solid-bolt': '⚡',
-  'fa-solid-reply': '↩',
-  'fa-solid-globe': '🌐',
-  'fa-solid-code': '⌘',
-  'fa-solid-code-branch': '⑂',
-  'fa-solid-filter': '◆',
-  'fa-solid-list': '☰',
-  'fa-solid-database': '⛁',
-  'fa-solid-envelope': '✉',
-  'fa-solid-gear': '⚙',
-  'fa-solid-circle-info': 'ℹ',
-  'fa-solid-robot': '☺',
-  'fa-solid-webhook': '↪',
-};
-
-function iconGlyph(icon: string | undefined): string {
-  if (!icon) return '◆';
-  const known = ICONS[icon];
-  if (known) return known;
-  const tail = icon.split('-').pop() ?? '';
-  return tail.charAt(0).toUpperCase() || '◆';
-}
 
 interface Point {
   x: number;
@@ -142,7 +116,7 @@ export class CanvasView implements NodePlacer {
     card.dataset.nodeId = node.id;
 
     const head = el('div', 'node-head');
-    const icon = el('span', 'node-icon', iconGlyph(descriptor?.defaults.icon));
+    const icon = el('span', 'node-icon', nodeGlyph(descriptor?.defaults.icon));
     const titles = el('div', 'node-titles');
     const display = el('div', 'node-display', descriptor?.displayName ?? 'Unknown node');
     const nameEl = el('div', 'node-name', node.name);
@@ -152,6 +126,20 @@ export class CanvasView implements NodePlacer {
 
     const body = el('div', 'node-body');
     card.append(head, body);
+
+    if (descriptor?.trigger) {
+      head.appendChild(el('span', 'node-badge', 'trigger'));
+    }
+
+    const remove = el('button', 'node-remove', '×');
+    remove.type = 'button';
+    remove.title = `Delete ${node.name}`;
+    remove.addEventListener('mousedown', (event) => event.stopPropagation());
+    remove.addEventListener('click', (event) => {
+      event.stopPropagation();
+      this.deleteNode(node.id);
+    });
+    card.appendChild(remove);
 
     const inputCount = descriptor ? (descriptor.trigger ? 0 : Math.max(1, descriptor.inputs.length)) : 1;
     const outputCount = descriptor ? Math.max(1, descriptor.outputs.length) : 1;
@@ -494,6 +482,17 @@ export class CanvasView implements NodePlacer {
       this.store.emit('nodes');
       toast(`Connected ${source.name} → ${target.name}`, 'success', 3000);
     }
+  }
+
+  /** Removes a node and every connection that touches it. */
+  private deleteNode(nodeId: string): void {
+    const workflow = this.store.workflow;
+    if (!workflow) return;
+    const node = this.store.findNode(nodeId);
+    removeNode(workflow, nodeId);
+    if (this.store.selectedNodeId === nodeId) this.store.select(null);
+    this.store.emit('nodes');
+    toast(`Deleted node ${node?.name ?? ''}`.trim(), 'info', 3000);
   }
 
   private deleteConnection(sourceName: string, outputIndex: number, targetName: string): void {

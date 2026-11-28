@@ -57,13 +57,16 @@ export class Topbar {
       workflow.active = this.activeInput.checked;
       this.callbacks.onStatus(`Workflow marked ${this.activeInput.checked ? 'active' : 'inactive'} (save to persist)`);
     });
-    activeWrap.append(this.activeInput, el('span', undefined, 'Active'));
+    const track = el('span', 'switch-track');
+    const knob = el('span', 'switch-knob');
+    track.appendChild(knob);
+    activeWrap.append(this.activeInput, track, el('span', 'switch-label', 'Active'));
     this.root.appendChild(activeWrap);
 
     const actions = el('div', 'topbar-actions');
-    this.saveButton = this.button('Save', 'btn btn-primary', () => void this.save(), 'save');
-    this.runButton = this.button('Run', 'btn', () => void this.run(), 'play');
-    this.deleteButton = this.button('Delete', 'btn btn-danger', () => void this.deleteWorkflow(), 'trash');
+    this.saveButton = this.button('Save', 'btn', () => void this.save(), 'save');
+    this.runButton = this.button('Run', 'btn btn-primary', () => void this.run(), 'play');
+    this.deleteButton = this.button('Delete', 'btn btn-ghost btn-danger-ghost', () => void this.deleteWorkflow(), 'trash');
     actions.append(
       this.button('New', 'btn btn-ghost', () => void this.createWorkflow(), 'plus'),
       this.button('Duplicate', 'btn btn-ghost', () => void this.duplicateWorkflow(), 'copy'),
@@ -74,7 +77,9 @@ export class Topbar {
     );
     this.root.appendChild(actions);
 
-    this.status = el('div', 'topbar-status', '');
+    this.status = el('div', 'topbar-status');
+    this.status.appendChild(el('span', 'topbar-status-dot'));
+    this.status.appendChild(el('span', undefined, ''));
     this.root.appendChild(this.status);
 
     this.store.on('workflows', () => this.renderSelect());
@@ -158,7 +163,9 @@ export class Topbar {
   }
 
   setStatus(message: string): void {
-    this.status.textContent = message;
+    const label = this.status.querySelector('span:last-child');
+    if (label) label.textContent = message;
+    this.status.classList.toggle('is-error', /fail|error/i.test(message));
     this.callbacks.onStatus(message);
   }
 

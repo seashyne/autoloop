@@ -15,6 +15,9 @@ export class ExecutionsView {
 
   constructor(private store: Store, private root: HTMLElement) {
     this.root.classList.add('drawer');
+    // The panel takes a third of the screen — keep it out of the way until
+    // there is something to show.
+    this.root.classList.add('is-collapsed');
 
     const header = el('div', 'drawer-header');
     const title = el('span', 'panel-title', 'Executions');
@@ -30,17 +33,13 @@ export class ExecutionsView {
       void this.loadHistory();
     });
 
-    const toggle = el('button', 'btn btn-ghost btn-sm btn-icon-only');
+    const toggle = el('button', 'btn btn-ghost btn-sm btn-icon-only drawer-toggle');
     toggle.type = 'button';
-    toggle.title = 'Collapse the execution panel';
     const chevron = icon('chevron');
     toggle.appendChild(chevron);
     toggle.addEventListener('click', () => {
-      const collapsed = this.root.classList.toggle('is-collapsed');
-      toggle.title = collapsed
-        ? 'Expand the execution panel'
-        : 'Collapse the execution panel';
-      chevron.style.transform = collapsed ? 'rotate(-90deg)' : '';
+      this.root.classList.toggle('is-collapsed');
+      this.updateToggle();
     });
 
     actions.append(refresh, toggle);
@@ -99,6 +98,7 @@ export class ExecutionsView {
     const store = this.store;
     switch (payload.type) {
       case 'execution-started': {
+        this.expand();
         store.nodeStatus.clear();
         store.logs = [];
         store.execution = {
@@ -172,6 +172,20 @@ export class ExecutionsView {
     }
   }
 
+  /** Opens the drawer and syncs the toggle button. */
+  private expand(): void {
+    this.root.classList.remove('is-collapsed');
+    this.updateToggle();
+  }
+
+  private updateToggle(): void {
+    const toggle = this.root.querySelector<HTMLElement>('.drawer-toggle');
+    if (!toggle) return;
+    const collapsed = this.root.classList.contains('is-collapsed');
+    toggle.title = collapsed ? 'Expand the execution panel' : 'Collapse the execution panel';
+    toggle.classList.toggle('is-collapsed', collapsed);
+  }
+
   private async refreshWorkflowList(): Promise<void> {
     try {
       const workflows = await api.workflows();
@@ -212,8 +226,15 @@ export class ExecutionsView {
   /* ---------------------------------------------------------------- */
 
   private updateBadge(): void {
+    const execution = this.store.execution;
+    if (execution) {
+      this.badge.textContent = execution.status;
+      this.badge.className = `drawer-badge exec-status-${execution.status}`;
+      return;
+    }
     const state = this.store.connectionState;
-    this.badge.textContent = state === 'live' ? 'live' : state === 'reconnecting' ? 'reconnecting…' : 'offline';
+    this.badge.textContent =
+      state === 'live' ? 'live' : state === 'reconnecting' ? 'reconnecting…' : 'offline';
     this.badge.className = `drawer-badge drawer-badge-${state}`;
   }
 

@@ -192,3 +192,20 @@ export interface HealthResponse {
   version: string;
   uptimeMs: number;
 }
+
+/** A code sandbox the backend can run user code in. */
+export interface RuntimeInfo {
+  id: string;
+  label: string;
+  available: boolean;
+}
+
+/** A plugin the backend loaded. */
+export interface PluginInfo {
+  name: string;
+  version: string;
+  description?: string;
+  type: 'node' | 'sandbox';
+  nodeTypes: string[];
+  error?: string;
+}

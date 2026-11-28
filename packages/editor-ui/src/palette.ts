@@ -1,3 +1,5 @@
+import { icon } from './icons.js';
+import { groupGlyph, nodeGlyph } from './nodeicons.js';
 import type { NodePlacer } from './canvas.js';
 import type { Store } from './state.js';
 import type { NodeDescriptor } from './types.js';
@@ -28,7 +30,9 @@ export class Palette {
     this.search.placeholder = 'Search nodes…';
     this.search.setAttribute('aria-label', 'Search nodes');
     this.search.addEventListener('input', () => this.render());
-    searchWrap.appendChild(this.search);
+    const searchIcon = el('span', 'palette-search-icon');
+    searchIcon.appendChild(icon('search'));
+    searchWrap.append(searchIcon, this.search);
     this.root.appendChild(searchWrap);
 
     this.list = el('div', 'palette-list');
@@ -79,7 +83,10 @@ export class Palette {
 
     for (const group of Array.from(groups.values()).sort((a, b) => a.label.localeCompare(b.label))) {
       const section = el('div', 'palette-group');
-      section.appendChild(el('div', 'palette-group-title', group.label));
+      const title = el('div', 'palette-group-title');
+      title.appendChild(el('span', 'palette-group-glyph', groupGlyph(group.label)));
+      title.appendChild(el('span', undefined, group.label));
+      section.appendChild(title);
       for (const descriptor of group.items) {
         section.appendChild(this.renderItem(descriptor));
       }
@@ -93,10 +100,10 @@ export class Palette {
     item.title = descriptor.description || descriptor.displayName;
     item.dataset.nodeType = descriptor.name;
 
-    const dot = el('span', 'palette-item-dot');
-    dot.style.background = descriptor.defaults.color ?? '#4a4f5a';
+    const icon = el('span', 'palette-item-icon', nodeGlyph(descriptor.defaults.icon));
+    icon.style.setProperty('--node-color', descriptor.defaults.color ?? '#4a4f5a');
     const label = el('span', 'palette-item-label', descriptor.displayName);
-    item.append(dot, label);
+    item.append(icon, label);
 
     item.addEventListener('click', () => this.placer.addNode(descriptor.name));
     item.addEventListener('dragstart', (event) => {

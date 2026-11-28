@@ -1,6 +1,7 @@
+import { api } from './api.js';
 import { renameNode } from './state.js';
 import type { Store } from './state.js';
-import type { NodeProperty, WorkflowNode } from './types.js';
+import type { NodeProperty, PluginInfo, RuntimeInfo, WorkflowNode } from './types.js';
 import { el, formatJson } from './ui.js';
 
 function valueMatches(actual: unknown, expected: unknown): boolean {
@@ -15,11 +16,26 @@ function valueMatches(actual: unknown, expected: unknown): boolean {
  * Right-hand parameter panel: renders the selected node's `properties` as a form.
  */
 export class Inspector {
+  private runtimes: RuntimeInfo[] = [];
+  private plugins: PluginInfo[] = [];
+
   constructor(private store: Store, private root: HTMLElement) {
     this.root.classList.add('inspector');
     this.store.on('selection', () => this.render());
     this.store.on('workflow', () => this.render());
     this.store.on('descriptors', () => this.render());
+    this.render();
+    void this.loadEnvironment();
+  }
+
+  /** Reads what the backend can do — shown while no node is selected. */
+  private async loadEnvironment(): Promise<void> {
+    try {
+      this.runtimes = await api.runtimes();
+      this.plugins = await api.plugins();
+    } catch {
+      /* the panel simply stays empty when the API is unreachable */
+    }
     this.render();
   }
 
@@ -27,10 +43,7 @@ export class Inspector {
     this.root.innerHTML = '';
     const node = this.store.selectedNode();
     if (!node) {
-      const empty = el('div', 'inspector-empty');
-      empty.appendChild(el('div', 'inspector-empty-title', 'Nothing selected'));
-      empty.appendChild(el('div', 'inspector-empty-text', 'Select a node on the canvas to edit its parameters.'));
-      this.root.appendChild(empty);
+      this.root.appendChild(this.renderEmptyState());
       return;
     }
 
@@ -66,6 +79,80 @@ export class Inspector {
       if (!this.isVisible(property, node)) continue;
       this.root.appendChild(this.renderField(property, node));
     }
+  }
+
+  /** The panel shown while no node is selected: what to do next and what the host can do. */
+  private renderEmptyState(): HTMLElement {
+    const workflow = this.store.workflow;
+    const empty = el('div', 'inspector-empty');
+
+    const hero = el('div', 'inspector-hero');
+    hero.appendChild(el('div', 'inspector-hero-glyph', '⌘'));
+    hero.appendChild(el('div', 'inspector-hero-title', 'No node selected'));
+    hero.appendChild(
+      el('div', 'inspector-hero-text', 'Pick a node on the canvas to edit its parameters.'),
+    );
+    empty.appendChild(hero);
+
+    if (workflow) {
+      const stats = el('div', 'inspector-stats');
+      stats.appendChild(this.stat('Nodes', String(workflow.nodes.length)));
+      stats.appendChild(this.stat('Connections', String(Object.keys(workflow.connections ?? {}).length)));
+      stats.appendChild(this.stat('State', workflow.active ? 'Active' : 'Inactive'));
+      empty.appendChild(stats);
+    }
+
+    const shortcuts = el('div', 'inspector-card');
+    shortcuts.appendChild(el('div', 'inspector-card-title', 'Shortcuts'));
+    const list = el('div', 'inspector-shortcuts');
+    for (const [keys, action] of [
+      ['⌘S', 'Save the workflow'],
+      ['⌘↵', 'Run the workflow'],
+      ['Del', 'Delete the selected node'],
+      ['drag', 'Move a node / connect ports'],
+    ] as const) {
+      const row = el('div', 'inspector-shortcut');
+      row.appendChild(el('kbd', undefined, keys));
+      row.appendChild(el('span', undefined, action));
+      list.appendChild(row);
+    }
+    shortcuts.appendChild(list);
+    empty.appendChild(shortcuts);
+
+    if (this.runtimes.length > 0) {
+      const card = el('div', 'inspector-card');
+      card.appendChild(el('div', 'inspector-card-title', 'Code sandboxes'));
+      for (const runtime of this.runtimes) {
+        const row = el('div', 'inspector-runtime');
+        row.appendChild(el('span', `inspector-dot ${runtime.available ? 'is-on' : 'is-off'}`));
+        row.appendChild(el('span', 'inspector-runtime-label', runtime.label));
+        row.appendChild(el('span', 'inspector-runtime-state', runtime.available ? 'ready' : 'n/a'));
+        card.appendChild(row);
+      }
+      empty.appendChild(card);
+    }
+
+    if (this.plugins.length > 0) {
+      const card = el('div', 'inspector-card');
+      card.appendChild(el('div', 'inspector-card-title', `Plugins (${this.plugins.length})`));
+      for (const plugin of this.plugins) {
+        const row = el('div', 'inspector-runtime');
+        row.appendChild(el('span', `inspector-dot ${plugin.error ? 'is-off' : 'is-on'}`));
+        row.appendChild(el('span', 'inspector-runtime-label', plugin.name));
+        row.appendChild(el('span', 'inspector-runtime-state', plugin.nodeTypes.length.toString()));
+        card.appendChild(row);
+      }
+      empty.appendChild(card);
+    }
+
+    return empty;
+  }
+
+  private stat(label: string, value: string): HTMLElement {
+    const stat = el('div', 'inspector-stat');
+    stat.appendChild(el('div', 'inspector-stat-value', value));
+    stat.appendChild(el('div', 'inspector-stat-label', label));
+    return stat;
   }
 
   private isVisible(property: NodeProperty, node: WorkflowNode): boolean {

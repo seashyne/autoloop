@@ -1,5 +1,7 @@
 import type {
   ExecutionRecord,
+  PluginInfo,
+  RuntimeInfo,
   ExecutionSummary,
   HealthResponse,
   NodeDescriptor,
@@ -130,6 +132,16 @@ export const api = {
   async execution(id: string): Promise<ExecutionRecord> {
     const body = await request<{ execution: ExecutionRecord }>(`/api/executions/${encodeURIComponent(id)}`);
     return body.execution;
+  },
+
+  async runtimes(): Promise<RuntimeInfo[]> {
+    const body = await request<{ runtimes: RuntimeInfo[] }>('/api/runtimes');
+    return Array.isArray(body?.runtimes) ? body.runtimes : [];
+  },
+
+  async plugins(): Promise<PluginInfo[]> {
+    const body = await request<{ plugins: PluginInfo[] }>('/api/plugins');
+    return Array.isArray(body?.plugins) ? body.plugins : [];
   },
 };
 
