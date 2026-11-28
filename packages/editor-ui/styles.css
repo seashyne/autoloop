@@ -1768,3 +1768,31 @@ textarea {
 .drawer-toggle.is-collapsed svg {
   transform: rotate(-90deg);
 }
+
+/* run a single node ------------------------------------------------ */
+
+.inspector-header {
+  display: grid;
+  grid-template-columns: 1fr auto;
+  grid-template-areas: 'title action' 'type action';
+  align-items: center;
+  column-gap: 10px;
+}
+
+.inspector-header .inspector-title {
+  grid-area: title;
+}
+
+.inspector-header .inspector-type {
+  grid-area: type;
+}
+
+.btn-run-node {
+  grid-area: action;
+  align-self: center;
+}
+
+.btn-run-node svg {
+  width: 12px;
+  height: 12px;
+}

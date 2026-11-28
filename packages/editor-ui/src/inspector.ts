@@ -1,8 +1,9 @@
-import { api } from './api.js';
+import { api, errorMessage } from './api.js';
+import { icon } from './icons.js';
 import { renameNode } from './state.js';
 import type { Store } from './state.js';
 import type { NodeProperty, PluginInfo, RuntimeInfo, WorkflowNode } from './types.js';
-import { el, formatJson } from './ui.js';
+import { el, formatJson, toast } from './ui.js';
 
 function valueMatches(actual: unknown, expected: unknown): boolean {
   if (Array.isArray(expected)) {
@@ -52,6 +53,14 @@ export class Inspector {
     const title = el('div', 'inspector-title', descriptor?.displayName ?? 'Unknown node');
     title.style.color = descriptor?.defaults.color ?? '#9aa4b2';
     header.append(title, el('div', 'inspector-type', node.type));
+
+    const runButton = el('button', 'btn btn-sm btn-run-node');
+    runButton.type = 'button';
+    runButton.title = `Run "${node.name}" and everything after it`;
+    runButton.appendChild(icon('play'));
+    runButton.appendChild(el('span', undefined, 'Run node'));
+    runButton.addEventListener('click', () => void this.runNode(node));
+    header.appendChild(runButton);
     this.root.appendChild(header);
 
     this.root.appendChild(this.renderNameField(node));
@@ -78,6 +87,27 @@ export class Inspector {
     for (const property of descriptor?.properties ?? []) {
       if (!this.isVisible(property, node)) continue;
       this.root.appendChild(this.renderField(property, node));
+    }
+  }
+
+  /** Runs the workflow from the selected node onwards. */
+  private async runNode(node: WorkflowNode): Promise<void> {
+    const workflow = this.store.workflow;
+    if (!workflow?.id) {
+      toast('Save the workflow before running a node.', 'error');
+      return;
+    }
+    try {
+      const execution = await api.runWorkflow(workflow.id, { mode: 'manual', startNode: node.name });
+      this.store.execution = execution;
+      this.store.emit('execution');
+      if (execution.status === 'error') {
+        toast(`"${node.name}" failed: ${execution.error?.message ?? 'unknown error'}`, 'error');
+      } else {
+        toast(`Ran from "${node.name}"`, 'success');
+      }
+    } catch (err) {
+      toast(`Could not run the node: ${errorMessage(err)}`, 'error');
     }
   }
 
