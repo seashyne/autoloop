@@ -12,3 +12,4 @@ export * from './cron.js';
 export * from './engine.js';
 export * from './nodes/index.js';
 export * from './runtime/index.js';
+export * from './plugins/loader.js';

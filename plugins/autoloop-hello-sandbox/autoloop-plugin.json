@@ -1,0 +1,30 @@
+{
+  "name": "autoloop-hello-sandbox",
+  "version": "0.1.0",
+  "description": "Example plugin — untrusted code running inside a Coral MicroVM",
+  "type": "sandbox",
+  "entry": "index.js",
+  "runtime": "vmm",
+  "nodes": [
+    {
+      "type": "hello.shout",
+      "displayName": "Shout",
+      "description": "Shouts every incoming item inside the sandbox",
+      "group": ["transform"],
+      "color": "#e67e22",
+      "icon": "fa-solid-bullhorn",
+      "parameters": {
+        "suffix": {
+          "type": "string",
+          "default": "!",
+          "description": "Appended to every shouted name"
+        },
+        "loud": {
+          "type": "boolean",
+          "default": true,
+          "description": "Repeat the name three times"
+        }
+      }
+    }
+  ]
+}

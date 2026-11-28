@@ -1,6 +1,7 @@
 import { api, errorMessage } from './api.js';
 import type { Store } from './state.js';
 import type { ExecutionEvent } from './types.js';
+import { icon } from './icons.js';
 import { el, formatJson, formatTime, toast } from './ui.js';
 
 /**
@@ -21,12 +22,28 @@ export class ExecutionsView {
     header.append(title, this.badge);
 
     const actions = el('div', 'drawer-actions');
-    const refresh = el('button', 'btn btn-ghost', 'Refresh');
+    const refresh = el('button', 'btn btn-ghost btn-sm');
     refresh.type = 'button';
+    refresh.title = 'Refresh the execution history';
+    refresh.appendChild(icon('refresh'));
     refresh.addEventListener('click', () => {
       void this.loadHistory();
     });
-    actions.appendChild(refresh);
+
+    const toggle = el('button', 'btn btn-ghost btn-sm btn-icon-only');
+    toggle.type = 'button';
+    toggle.title = 'Collapse the execution panel';
+    const chevron = icon('chevron');
+    toggle.appendChild(chevron);
+    toggle.addEventListener('click', () => {
+      const collapsed = this.root.classList.toggle('is-collapsed');
+      toggle.title = collapsed
+        ? 'Expand the execution panel'
+        : 'Collapse the execution panel';
+      chevron.style.transform = collapsed ? 'rotate(-90deg)' : '';
+    });
+
+    actions.append(refresh, toggle);
     header.appendChild(actions);
     this.root.appendChild(header);
 

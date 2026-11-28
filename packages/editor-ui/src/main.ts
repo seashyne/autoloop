@@ -15,6 +15,7 @@ function requireElement(id: string): HTMLElement {
 }
 
 async function boot(): Promise<void> {
+  applyStoredTheme();
   const store = new Store();
 
   const canvas = new CanvasView(store, requireElement('canvas'));
@@ -59,6 +60,35 @@ async function boot(): Promise<void> {
 
   executions.connect();
   void executions.loadHistory();
+
+  installShortcuts(topbar);
+}
+
+/** Restores the theme the user picked last time. */
+function applyStoredTheme(): void {
+  try {
+    const stored = localStorage.getItem('autoloop.theme');
+    if (stored === 'light' || stored === 'dark') {
+      document.documentElement.dataset.theme = stored;
+    }
+  } catch {
+    /* private mode — stay on the default theme */
+  }
+}
+
+/** ⌘S saves the workflow, ⌘↵ runs it. */
+function installShortcuts(topbar: Topbar): void {
+  document.addEventListener('keydown', (event) => {
+    if (!(event.metaKey || event.ctrlKey)) return;
+    const key = event.key.toLowerCase();
+    if (key === 's') {
+      event.preventDefault();
+      void topbar.save();
+    } else if (key === 'enter') {
+      event.preventDefault();
+      void topbar.run();
+    }
+  });
 }
 
 /** Returns null when the request failed (the error is already toasted). */

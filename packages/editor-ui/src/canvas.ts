@@ -195,11 +195,10 @@ export class CanvasView implements NodePlacer {
     const nameEl = card.querySelector<HTMLElement>('.node-name');
     if (nameEl && nameEl.textContent !== node.name) nameEl.textContent = node.name;
 
-    const head = card.querySelector<HTMLElement>('.node-head');
-    if (head) head.style.background = descriptor?.defaults.color ?? '#4a4f5a';
+    card.style.setProperty('--node-color', descriptor?.defaults.color ?? '#4a4f5a');
 
     const body = card.querySelector<HTMLElement>('.node-body');
-    if (body) body.textContent = this.summarizeParameters(node);
+    if (body) this.renderParameterChips(body, node);
 
     const status = this.store.nodeStatus.get(node.name);
     card.classList.toggle('status-running', status?.status === 'running');
@@ -207,18 +206,41 @@ export class CanvasView implements NodePlacer {
     card.classList.toggle('status-error', status?.status === 'error');
   }
 
-  private summarizeParameters(node: WorkflowNode): string {
-    const entries = Object.entries(node.parameters).filter(([, value]) => value !== undefined && value !== '');
-    if (entries.length === 0) return '';
-    const parts = entries.slice(0, 3).map(([key, value]) => {
-      let text: string;
-      if (typeof value === 'string') text = value;
-      else if (typeof value === 'number' || typeof value === 'boolean') text = String(value);
-      else text = JSON.stringify(value) ?? '';
-      if (text.length > 22) text = `${text.slice(0, 21)}…`;
-      return `${key}: ${text}`;
-    });
-    return parts.join('\n');
+  /** Shows the most relevant parameters as small chips instead of a raw dump. */
+  private renderParameterChips(container: HTMLElement, node: WorkflowNode): void {
+    container.innerHTML = '';
+    const entries = Object.entries(node.parameters).filter(
+      ([, value]) => value !== undefined && value !== null && value !== '',
+    );
+    if (entries.length === 0) return;
+
+    const ranked = entries
+      .map(([key, value]) => ({ key, value, weight: this.parameterWeight(key) }))
+      .sort((a, b) => b.weight - a.weight);
+
+    for (const entry of ranked.slice(0, 3)) {
+      const chip = el('span', 'node-chip');
+      chip.appendChild(el('b', undefined, entry.key));
+      chip.appendChild(document.createTextNode(this.parameterText(entry.value)));
+      chip.title = `${entry.key}: ${this.parameterText(entry.value)}`;
+      container.appendChild(chip);
+    }
+  }
+
+  /** Parameters that describe *what* the node does come first. */
+  private parameterWeight(key: string): number {
+    const important = ['url', 'method', 'code', 'runtime', 'value', 'name', 'path', 'rule'];
+    return important.includes(key) ? 2 : 1;
+  }
+
+  private parameterText(value: any): string {
+    let text: string;
+    if (typeof value === 'string') text = value;
+    else if (typeof value === 'number' || typeof value === 'boolean') text = String(value);
+    else text = JSON.stringify(value) ?? '';
+    text = text.replace(/\s+/g, ' ').trim();
+    if (text.length > 20) text = `${text.slice(0, 19)}…`;
+    return text;
   }
 
   private renderEdges(): void {

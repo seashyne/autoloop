@@ -1,6 +1,7 @@
 import { api, errorMessage } from './api.js';
 import type { Store } from './state.js';
 import type { Workflow } from './types.js';
+import { icon } from './icons.js';
 import { el, toast } from './ui.js';
 
 export interface TopbarCallbacks {
@@ -60,15 +61,16 @@ export class Topbar {
     this.root.appendChild(activeWrap);
 
     const actions = el('div', 'topbar-actions');
-    this.saveButton = this.button('Save', 'btn btn-primary', () => void this.save());
-    this.runButton = this.button('Run', 'btn', () => void this.run());
-    this.deleteButton = this.button('Delete', 'btn btn-danger', () => void this.deleteWorkflow());
+    this.saveButton = this.button('Save', 'btn btn-primary', () => void this.save(), 'save');
+    this.runButton = this.button('Run', 'btn', () => void this.run(), 'play');
+    this.deleteButton = this.button('Delete', 'btn btn-danger', () => void this.deleteWorkflow(), 'trash');
     actions.append(
-      this.button('New', 'btn btn-ghost', () => void this.createWorkflow()),
-      this.button('Duplicate', 'btn btn-ghost', () => void this.duplicateWorkflow()),
+      this.button('New', 'btn btn-ghost', () => void this.createWorkflow(), 'plus'),
+      this.button('Duplicate', 'btn btn-ghost', () => void this.duplicateWorkflow(), 'copy'),
       this.saveButton,
       this.runButton,
       this.deleteButton,
+      this.themeButton(),
     );
     this.root.appendChild(actions);
 
@@ -82,10 +84,42 @@ export class Topbar {
     this.render();
   }
 
-  private button(label: string, className: string, onClick: () => void): HTMLButtonElement {
-    const button = el('button', className, label);
+  private button(
+    label: string,
+    className: string,
+    onClick: () => void,
+    iconName?: string,
+  ): HTMLButtonElement {
+    const button = el('button', className);
     button.type = 'button';
+    button.title = label;
+    if (iconName) button.appendChild(icon(iconName));
+    button.appendChild(el('span', undefined, label));
     button.addEventListener('click', onClick);
+    return button;
+  }
+
+  /** Dark / light theme switch — the choice is remembered in the browser. */
+  private themeButton(): HTMLButtonElement {
+    const button = el('button', 'btn btn-ghost btn-icon-only');
+    button.type = 'button';
+    const paint = (): void => {
+      const theme = document.documentElement.dataset.theme === 'light' ? 'light' : 'dark';
+      button.title = theme === 'light' ? 'Switch to the dark theme' : 'Switch to the light theme';
+      button.innerHTML = '';
+      button.appendChild(icon(theme === 'light' ? 'moon' : 'sun'));
+    };
+    button.addEventListener('click', () => {
+      const next = document.documentElement.dataset.theme === 'light' ? 'dark' : 'light';
+      document.documentElement.dataset.theme = next;
+      try {
+        localStorage.setItem('autoloop.theme', next);
+      } catch {
+        /* private mode — the theme just will not be remembered */
+      }
+      paint();
+    });
+    paint();
     return button;
   }
 

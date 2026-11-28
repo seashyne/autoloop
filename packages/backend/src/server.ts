@@ -2,7 +2,13 @@ import { createReadStream, existsSync, statSync } from 'node:fs';
 import { createServer, type IncomingMessage, type Server, type ServerResponse } from 'node:http';
 import { extname, join, normalize, resolve } from 'node:path';
 
-import { createDefaultRegistry, RuntimeRegistry, type NodeRegistry, type Workflow } from '@autoloop/core';
+import {
+  createDefaultRegistry,
+  RuntimeRegistry,
+  type LoadedPlugin,
+  type NodeRegistry,
+  type Workflow,
+} from '@autoloop/core';
 
 import { EventHub } from './events.js';
 import { Executor } from './executor.js';
@@ -17,6 +23,12 @@ export interface ServerOptions {
   staticRoot?: string;
   /** Code sandboxes available on this host. */
   runtimeRegistry?: RuntimeRegistry;
+  /** Folder the plugins are loaded from. */
+  pluginDir?: string;
+  /** The currently loaded plugins. */
+  plugins?: () => LoadedPlugin[];
+  /** Re-scans the plugin folder. */
+  reloadPlugins?: () => Promise<LoadedPlugin[]>;
 }
 
 const MIME: Record<string, string> = {
@@ -61,6 +73,41 @@ export function createAutoloopServer(options: ServerOptions): Server {
 
     if (path === '/api/nodes') {
       sendJson(res, 200, { nodes: registry.describe() });
+      return;
+    }
+
+    if (path === '/api/plugins') {
+      const plugins = options.plugins?.() ?? [];
+      sendJson(res, 200, {
+        pluginDir: options.pluginDir ?? '',
+        plugins: plugins.map((plugin) => ({
+          name: plugin.name,
+          version: plugin.version,
+          description: plugin.description,
+          type: plugin.type,
+          dir: plugin.dir,
+          nodeTypes: plugin.nodeTypes,
+          error: plugin.error,
+        })),
+      });
+      return;
+    }
+
+    if (path === '/api/plugins/reload' && req.method === 'POST') {
+      if (!options.reloadPlugins) {
+        sendJson(res, 400, { error: 'plugin reloading is not enabled' });
+        return;
+      }
+      const plugins = await options.reloadPlugins();
+      sendJson(res, 200, {
+        plugins: plugins.map((plugin) => ({
+          name: plugin.name,
+          version: plugin.version,
+          type: plugin.type,
+          nodeTypes: plugin.nodeTypes,
+          error: plugin.error,
+        })),
+      });
       return;
     }
 

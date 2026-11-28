@@ -73,6 +73,8 @@ export interface Workflow {
 export interface NodeTypeRegistry {
   get(type: string, typeVersion?: number): INodeType | undefined;
   list(): INodeType[];
+  /** Adds a node type — used by the plugin loader. */
+  register(node: INodeType): unknown;
 }
 
 /** Error carrying the node that produced it. */

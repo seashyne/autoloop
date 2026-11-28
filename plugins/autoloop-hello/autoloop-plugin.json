@@ -1,0 +1,7 @@
+{
+  "name": "autoloop-hello",
+  "version": "0.1.0",
+  "description": "Example plugin — a trusted node running inside the backend process",
+  "type": "node",
+  "entry": "index.js"
+}

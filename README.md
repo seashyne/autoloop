@@ -18,6 +18,7 @@ npm install && npm run build && npm start
 | `@autoloop/core` | The engine: graph traversal, expressions, cron, node types, code sandboxes |
 | `@autoloop/backend` | HTTP API, SQLite persistence, cron scheduler, SSE event stream |
 | `@autoloop/editor-ui` | The canvas editor (vanilla TypeScript, zero dependencies) |
+| `@autoloop/sdk` | SDK for writing nodes and plugins + the `autoloop-plugin` CLI |
 | `packages/js-runner` | Boa-based JavaScript runner (Rust) — the payload of the MicroVM sandbox |
 
 Everything is zero-dependency at runtime: `node:http`, `node:sqlite`, `node:vm`, no framework.
@@ -101,6 +102,7 @@ Open <http://127.0.0.1:5678> — the editor UI is served by the backend.
 | `AUTOLOOP_VM_MODE` | `vmm` | `vmm` (MicroVM) or `oci` (container) for the JS sandbox |
 | `AUTOLOOP_VM_IMAGE` | `autoloop-js-runner:latest` | image used for the sandbox |
 | `AUTOLOOP_WASM_MODULE` | — | path to a WASI kernel for the `wasm` runtime |
+| `AUTOLOOP_PLUGIN_DIR` | `plugins` | folder the plugins are loaded from |
 
 ---
 
@@ -123,6 +125,24 @@ executed by the Coral runtime (rootless, no daemon privileges required).
 
 ---
 
+## Plugins
+
+Add your own node types without touching the core — a plugin is a folder with an
+`autoloop-plugin.json` manifest:
+
+- **`type: "node"`** — an ES module running in the backend process (full Node API, trusted code)
+- **`type: "sandbox"`** — plain JavaScript executed inside a Coral MicroVM (no host access, safe for
+  untrusted code)
+
+```bash
+npx autoloop-plugin init acme-tools --sandbox
+```
+
+Plugins are loaded at startup and can be re-scanned with `POST /api/plugins/reload`.
+Full reference: [docs/plugins.md](docs/plugins.md).
+
+---
+
 ## HTTP API
 
 | Method | Path | Purpose |
@@ -130,6 +150,8 @@ executed by the Coral runtime (rootless, no daemon privileges required).
 | `GET` | `/api/health` | liveness + uptime |
 | `GET` | `/api/nodes` | node type descriptors (the palette) |
 | `GET` | `/api/runtimes` | which code sandboxes are available |
+| `GET` | `/api/plugins` | the loaded plugins and the node types they provide |
+| `POST` | `/api/plugins/reload` | re-scan the plugin folder |
 | `GET` `POST` | `/api/workflows` | list / create workflows |
 | `GET` `PUT` `DELETE` | `/api/workflows/:id` | read / update / delete |
 | `POST` | `/api/workflows/:id/run` | run a workflow (`mode`, `payload`, `startNode`) |
