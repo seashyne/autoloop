@@ -20,9 +20,13 @@
  *   },
  * });
  * ```
+ *
+ * The package depends on `@autoloop/sdk-types` only — it never touches the
+ * autoloop core, so it can be installed from npm and used by anyone.
  */
 
 import type {
+  AutoloopNode,
   CodeRuntime,
   CredentialValue,
   ExecutionMode,
@@ -30,11 +34,15 @@ import type {
   INodeExecutionData,
   INodeType,
   INodeTypeDescription,
+  NodeExecuteApi,
   NodeOutputData,
+  PluginDefinition,
+  SandboxPluginFunction,
   Workflow,
-} from '@autoloop/core';
+} from '@autoloop/sdk-types';
 
 export type {
+  AutoloopNode,
   CodeRuntime,
   CredentialValue,
   ExecutionMode,
@@ -42,7 +50,10 @@ export type {
   INodeExecutionData,
   INodeType,
   INodeTypeDescription,
+  NodeExecuteApi,
   NodeOutputData,
+  PluginDefinition,
+  SandboxPluginFunction,
   Workflow,
 };
 
@@ -50,28 +61,17 @@ export type {
 /* Node definition                                                     */
 /* ------------------------------------------------------------------ */
 
-/** Everything a node implementation can use. */
-export interface NodeApi {
-  /** Items of every input, indexed by input position. */
-  getInputData(): INodeExecutionData[][];
+/**
+ * Everything a node implementation can use.
+ *
+ * It is the engine API with the ergonomics a plugin author expects:
+ * `getItems()` instead of `getInputData()[0]`, and so on.
+ */
+export interface NodeApi extends NodeExecuteApi {
   /** Items of the first input. */
   getItems(): INodeExecutionData[];
-  /** Reads a parameter, resolving `{{ }}` expressions against the current item. */
-  getNodeParameter(name: string, defaultValue?: any, itemIndex?: number): any;
-  /** Credentials of the given type, resolved by the host. */
-  getCredentials(type: string): CredentialValue | undefined;
-  /** Persistent, per-workflow scratch space. */
-  getWorkflowStaticData(scope: string): Record<string, any>;
-  /** The execution mode (`manual`, `trigger`, `webhook`, `internal`). */
-  getMode(): ExecutionMode;
-  /** Resolves a code sandbox runtime (`auto` picks the strongest one). */
-  getRuntime(name?: string): CodeRuntime | undefined;
-  /** HTTP helper provided by the host. */
-  helpers: Helpers;
-  /** Writes a line into the execution log. */
-  log(message: string, ...args: any[]): void;
-  /** Marks the node as failed-but-continuing. */
-  continueOnFail(): void;
+  /** The workflow the node belongs to. */
+  getWorkflow(): { id?: string; name?: string; active?: boolean };
 }
 
 /** The `execute` implementation of a node. */
@@ -91,10 +91,10 @@ export interface NodeDefinition extends Omit<INodeTypeDescription, 'name'> {
 /**
  * Turns a node definition into a node type the engine can execute.
  *
- * The `execute` function receives a context object with the `this` of the
+ * The `execute` function receives an API object with the context of the
  * n8n-style node API, so it can be written as a method as well.
  */
-export function defineNode(definition: NodeDefinition): INodeType {
+export function defineNode(definition: NodeDefinition): AutoloopNode {
   const { type, execute, ...description } = definition;
 
   return {
@@ -106,7 +106,7 @@ export function defineNode(definition: NodeDefinition): INodeType {
       outputs: description.outputs ?? [{ type: 'main', displayName: '' }],
       properties: description.properties ?? [],
     },
-    async execute(this: any) {
+    async execute(this: NodeExecuteApi & { getWorkflow?: () => any }) {
       const api: NodeApi = {
         getInputData: () => this.getInputData(),
         getItems: () => this.getInputData()[0] ?? [],
@@ -119,8 +119,9 @@ export function defineNode(definition: NodeDefinition): INodeType {
         helpers: this.helpers,
         log: (message, ...args) => this.log(message, ...args),
         continueOnFail: () => this.continueOnFail(),
+        getWorkflow: () => this.getWorkflow?.() ?? {},
       };
-      return execute(api);
+      return await execute(api);
     },
   };
 }
@@ -129,39 +130,10 @@ export function defineNode(definition: NodeDefinition): INodeType {
 /* Plugin definition                                                   */
 /* ------------------------------------------------------------------ */
 
-export interface PluginDefinition {
-  /** Unique plugin name, e.g. `acme-tools`. */
-  name: string;
-  /** Semantic version of the plugin. */
-  version: string;
-  /** One-line description shown in the editor. */
-  description?: string;
-  /** Node types provided by this plugin. */
-  nodes: INodeType[];
-  /** Credential types the plugin understands. */
-  credentials?: { name: string; displayName: string; type?: string }[];
-}
-
 /** Groups nodes into a plugin. */
 export function definePlugin(plugin: PluginDefinition): PluginDefinition {
   return plugin;
 }
-
-/* ------------------------------------------------------------------ */
-/* Sandbox plugins                                                     */
-/* ------------------------------------------------------------------ */
-
-/**
- * The contract of a *sandboxed* plugin node.
- *
- * Sandbox plugins are plain JavaScript files that run inside the Coral
- * sandbox (MicroVM or container), so they cannot use Node APIs — only
- * plain data in, plain data out.
- */
-export type SandboxPluginFunction = (
-  items: Record<string, any>[],
-  context: { now: string; env: Record<string, string> },
-) => Record<string, any>[] | Promise<Record<string, any>[]>;
 
 /* ------------------------------------------------------------------ */
 /* Small helpers used inside node implementations                      */

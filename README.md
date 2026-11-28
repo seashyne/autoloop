@@ -18,7 +18,8 @@ npm install && npm run build && npm start
 | `@autoloop/core` | The engine: graph traversal, expressions, cron, node types, code sandboxes |
 | `@autoloop/backend` | HTTP API, SQLite persistence, cron scheduler, SSE event stream |
 | `@autoloop/editor-ui` | The canvas editor (vanilla TypeScript, zero dependencies) |
-| `@autoloop/sdk` | SDK for writing nodes and plugins + the `autoloop-plugin` CLI |
+| `@autoloop/sdk` | SDK for writing nodes and plugins + the `autoloop-plugin` CLI (published) |
+| `@autoloop/sdk-types` | the public type surface plugin authors depend on (published) |
 | `packages/js-runner` | Boa-based JavaScript runner (Rust) — the payload of the MicroVM sandbox |
 
 Everything is zero-dependency at runtime: `node:http`, `node:sqlite`, `node:vm`, no framework.
@@ -139,7 +140,14 @@ npx autoloop-plugin init acme-tools --sandbox
 ```
 
 Plugins are loaded at startup and can be re-scanned with `POST /api/plugins/reload`.
-Full reference: [docs/plugins.md](docs/plugins.md).
+
+```bash
+npm install @autoloop/sdk              # defineNode(), the node API, the CLI
+npm install acme-tools --prefix plugins/   # install a published plugin
+```
+
+`@autoloop/sdk` and `@autoloop/sdk-types` are public on npm — the core stays private.
+Full reference: [docs/plugins.md](docs/plugins.md) · release steps: [docs/publishing.md](docs/publishing.md)
 
 ---
 

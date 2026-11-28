@@ -1,0 +1,47 @@
+{
+  "name": "@autoloop/sdk-types",
+  "version": "0.1.0",
+  "license": "Apache-2.0",
+  "description": "Public type surface of autoloop — write typed nodes and plugins without depending on the core",
+  "keywords": [
+    "autoloop",
+    "workflow",
+    "automation",
+    "n8n",
+    "types"
+  ],
+  "homepage": "https://github.com/seashyne/autoloop#readme",
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/seashyne/autoloop.git",
+    "directory": "packages/sdk-types"
+  },
+  "bugs": {
+    "url": "https://github.com/seashyne/autoloop/issues"
+  },
+  "type": "module",
+  "main": "./dist/index.js",
+  "types": "./dist/index.d.ts",
+  "exports": {
+    ".": {
+      "types": "./dist/index.d.ts",
+      "default": "./dist/index.js"
+    }
+  },
+  "files": [
+    "dist",
+    "README.md"
+  ],
+  "sideEffects": false,
+  "publishConfig": {
+    "access": "public"
+  },
+  "scripts": {
+    "build": "tsc -p tsconfig.json",
+    "typecheck": "tsc -p tsconfig.json --noEmit",
+    "prepublishOnly": "npm run build"
+  },
+  "devDependencies": {
+    "typescript": "^5.9.2"
+  }
+}

@@ -42,16 +42,12 @@ export async function loadPlugins(options: LoadPluginsOptions): Promise<LoadedPl
 
   if (!existsDirectory(root)) return plugins;
 
-  for (const entry of readdirSync(root, { withFileTypes: true })) {
-    if (!entry.isDirectory()) continue;
-    const pluginDir = join(root, entry.name);
-    if (!existsFile(join(pluginDir, MANIFEST_FILE))) continue;
-
+  for (const pluginDir of candidatePluginDirs(root)) {
     try {
       plugins.push(await loadPlugin(pluginDir, options.registry));
     } catch (error) {
       plugins.push({
-        name: entry.name,
+        name: pluginDir.split('/').pop() ?? pluginDir,
         version: '0.0.0',
         type: 'node',
         dir: pluginDir,
@@ -62,6 +58,45 @@ export async function loadPlugins(options: LoadPluginsOptions): Promise<LoadedPl
   }
 
   return plugins;
+}
+
+/**
+ * Every folder that could hold a plugin.
+ *
+ * Besides the plugin folders themselves, the `node_modules` of the plugin
+ * folder is scanned — that is where `npm install <plugin> --prefix plugins/`
+ * puts an installed plugin.
+ */
+export function candidatePluginDirs(root: string): string[] {
+  const dirs: string[] = [];
+
+  const add = (dir: string): void => {
+    if (existsFile(join(dir, MANIFEST_FILE))) dirs.push(dir);
+  };
+
+  for (const entry of readdirSync(root, { withFileTypes: true })) {
+    if (!entry.isDirectory()) continue;
+    if (entry.name === 'node_modules') continue;
+    add(join(root, entry.name));
+  }
+
+  const modules = join(root, 'node_modules');
+  if (!existsDirectory(modules)) return dirs;
+
+  for (const entry of readdirSync(modules, { withFileTypes: true })) {
+    if (!entry.isDirectory()) continue;
+    if (entry.name.startsWith('@')) {
+      // scoped packages live one level deeper
+      const scope = join(modules, entry.name);
+      for (const scoped of readdirSync(scope, { withFileTypes: true })) {
+        if (scoped.isDirectory()) add(join(scope, scoped.name));
+      }
+      continue;
+    }
+    add(join(modules, entry.name));
+  }
+
+  return dirs;
 }
 
 /** Loads a single plugin folder. */

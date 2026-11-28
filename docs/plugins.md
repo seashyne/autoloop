@@ -134,6 +134,31 @@ The source is shipped into the Coral sandbox and evaluated there, so it never to
 
 ---
 
+## Installing a plugin
+
+Plugins are ordinary npm packages. Install one into the plugin folder:
+
+```bash
+npm install acme-tools --prefix plugins/
+```
+
+The loader scans `plugins/node_modules` as well, so the node type shows up immediately —
+no copying files around. A published plugin package looks like this:
+
+```json
+{
+  "name": "acme-tools",
+  "version": "1.0.0",
+  "type": "node",
+  "main": "index.js",
+  "files": ["autoloop-plugin.json", "index.js", "dist"]
+}
+```
+
+Sandbox plugins need no dependencies at all — a single JavaScript file is enough.
+
+---
+
 ## Scaffolding
 
 ```bash
@@ -161,6 +186,18 @@ curl -X POST http://127.0.0.1:5678/api/plugins/reload
 
 A plugin that fails to load is reported with its error message in `/api/plugins` — the other plugins
 keep working.
+
+---
+
+## The SDK
+
+```bash
+npm install @autoloop/sdk          # defineNode(), the node API, the CLI
+npm install --save-dev @autoloop/sdk-types   # types only
+```
+
+Both packages are public on npm; the core stays private. See
+[publishing.md](publishing.md) for how the packages are released.
 
 ---
 

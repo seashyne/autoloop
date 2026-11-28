@@ -8,13 +8,14 @@
     "packages/core",
     "packages/backend",
     "packages/editor-ui",
-    "packages/sdk"
+    "packages/sdk",
+    "packages/sdk-types"
   ],
   "engines": {
     "node": ">=22.6.0"
   },
   "scripts": {
-    "build": "npm run build -w @autoloop/core && npm run build -w @autoloop/backend && npm run build -w @autoloop/editor-ui && npm run build -w @autoloop/sdk",
+    "build": "npm run build -w @autoloop/core && npm run build -w @autoloop/backend && npm run build -w @autoloop/editor-ui && npm run build -w @autoloop/sdk && npm run build -w @autoloop/sdk-types",
     "build:core": "npm run build -w @autoloop/core",
     "build:be": "npm run build -w @autoloop/backend",
     "build:fe": "npm run build -w @autoloop/editor-ui",
@@ -24,7 +25,10 @@
     "start": "npm run start -w @autoloop/backend",
     "typecheck": "npm run typecheck --workspaces --if-present",
     "clean": "rm -rf packages/*/dist packages/*/node_modules node_modules",
-    "build:sdk": "npm run build -w @autoloop/sdk"
+    "build:sdk": "npm run build -w @autoloop/sdk",
+    "build:types": "npm run build -w @autoloop/sdk-types",
+    "publish:types": "npm run build -w @autoloop/sdk-types && npm publish -w @autoloop/sdk-types --access public",
+    "publish:sdk": "npm run build -w @autoloop/sdk && npm publish -w @autoloop/sdk --access public"
   },
   "devDependencies": {
     "@types/node": "^22.10.2",
