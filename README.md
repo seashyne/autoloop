@@ -41,6 +41,19 @@ receives the data. Retries, per-node error policies (`stopWorkflow` / `continueR
 
 ---
 
+## The editor
+
+`packages/editor-ui` is a dependency-free TypeScript canvas editor:
+
+- palette with search, grouped node types and colour-coded icons
+- node cards with a trigger badge, parameter chips and a delete button
+- drag to move, drag port-to-port to connect, click a curve to remove it
+- **undo / redo** (⌘Z / ⌘⇧Z), **copy / paste / duplicate** (⌘C / ⌘V / ⌘D)
+- **run the workflow from the selected node** (the backend supports `startNode`)
+- parameter inspector built from the node type descriptors, with `displayOptions`
+- live execution drawer (collapsed until a run starts) with node status and output
+- dark and light theme, remembered in the browser
+
 ## Code execution: four tiers
 
 The `Code` node can run user JavaScript in four different sandboxes:
@@ -175,6 +188,8 @@ Full reference: [docs/plugins.md](docs/plugins.md) · release steps: [docs/publi
 
 Triggers: `manualTrigger`, `scheduleTrigger` (cron), `webhook`, `respondToWebhook`
 Data: `httpRequest`, `code`, `set`, `if`, `switch`, `merge`, `noOp`
+Utility: `splitInBatches`, `filter`, `limit`, `sort`, `removeDuplicates`, `aggregate`,
+`renameKeys`, `splitOut`, `dateTime`, `crypto`, `compress`, `json`, `wait`
 
 Expressions follow n8n's syntax: `{{ $json.field }}`, `{{ $('Node').first().json.x }}`,
 `{{ $now }}`, `{{ $execution.id }}`, `{{ $workflow.name }}`.
