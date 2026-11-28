@@ -1,0 +1,11 @@
+node_modules/
+dist/
+*.log
+.env
+.autoloop/
+data/
+n8n-master.zip
+n8n-master/
+.DS_Store
+packages/js-runner/target/
+packages/wasm-runner/target/

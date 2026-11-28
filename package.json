@@ -1,0 +1,31 @@
+{
+  "name": "autoloop",
+  "version": "0.1.0",
+  "private": true,
+  "type": "module",
+  "description": "autoloop — a workflow automation platform with an n8n-style visual editor",
+  "workspaces": [
+    "packages/core",
+    "packages/backend",
+    "packages/editor-ui"
+  ],
+  "engines": {
+    "node": ">=22.6.0"
+  },
+  "scripts": {
+    "build": "npm run build -w @autoloop/core && npm run build -w @autoloop/backend && npm run build -w @autoloop/editor-ui",
+    "build:core": "npm run build -w @autoloop/core",
+    "build:be": "npm run build -w @autoloop/backend",
+    "build:fe": "npm run build -w @autoloop/editor-ui",
+    "dev": "npm run dev -w @autoloop/backend",
+    "dev:be": "npm run dev -w @autoloop/backend",
+    "dev:fe": "npm run dev -w @autoloop/editor-ui",
+    "start": "npm run start -w @autoloop/backend",
+    "typecheck": "npm run typecheck --workspaces --if-present",
+    "clean": "rm -rf packages/*/dist packages/*/node_modules node_modules"
+  },
+  "devDependencies": {
+    "@types/node": "^22.10.2",
+    "typescript": "^5.9.2"
+  }
+}

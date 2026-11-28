@@ -1,0 +1,11 @@
+{
+  "name": "@autoloop/editor-ui",
+  "version": "0.1.0",
+  "private": true,
+  "type": "module",
+  "description": "autoloop visual workflow editor — zero-dependency TypeScript + DOM",
+  "scripts": {
+    "build": "tsc -p tsconfig.json",
+    "typecheck": "tsc -p tsconfig.json --noEmit"
+  }
+}

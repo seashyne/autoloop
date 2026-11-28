@@ -1,0 +1,23 @@
+{
+  "name": "@autoloop/backend",
+  "version": "0.1.0",
+  "private": true,
+  "type": "module",
+  "description": "autoloop backend — HTTP API, persistence and scheduler",
+  "main": "./dist/index.js",
+  "exports": {
+    ".": {
+      "types": "./dist/index.d.ts",
+      "default": "./dist/index.js"
+    }
+  },
+  "scripts": {
+    "build": "tsc -p tsconfig.json",
+    "typecheck": "tsc -p tsconfig.json --noEmit",
+    "start": "node dist/index.js",
+    "dev": "node --watch --experimental-strip-types src/index.ts"
+  },
+  "dependencies": {
+    "@autoloop/core": "*"
+  }
+}

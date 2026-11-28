@@ -1,0 +1,173 @@
+# autoloop
+
+**autoloop** — a workflow automation platform with an n8n-style visual editor, built on our own
+[Coral](https://github.com/seashyne) container runtime. **No Docker anywhere**: images, stacks and
+sandboxes are all handled by Coral.
+
+```bash
+# backend + editor UI on http://127.0.0.1:5678
+npm install && npm run build && npm start
+```
+
+---
+
+## What is in the box
+
+| Package | What it does |
+|---|---|
+| `@autoloop/core` | The engine: graph traversal, expressions, cron, node types, code sandboxes |
+| `@autoloop/backend` | HTTP API, SQLite persistence, cron scheduler, SSE event stream |
+| `@autoloop/editor-ui` | The canvas editor (vanilla TypeScript, zero dependencies) |
+| `packages/js-runner` | Boa-based JavaScript runner (Rust) — the payload of the MicroVM sandbox |
+
+Everything is zero-dependency at runtime: `node:http`, `node:sqlite`, `node:vm`, no framework.
+
+---
+
+## Architecture
+
+```
+editor-ui ──HTTP/SSE──▶ backend ──▶ core engine ──▶ node types
+   (canvas)             (SQLite)      (graph)         │
+                                    └──▶ code runtimes (inprocess | wasm | vmm)
+```
+
+The engine follows n8n's execution model: a node produces one *run* per incoming batch, branch `0`
+is the main output, connections address a branch index, and a target's `index` selects which input
+receives the data. Retries, per-node error policies (`stopWorkflow` / `continueRegularOutput` /
+`continueErrorOutput`), loop protection and cancellation are built in.
+
+---
+
+## Code execution: four tiers
+
+The `Code` node can run user JavaScript in four different sandboxes:
+
+| Runtime | Isolation | Speed | Use it for |
+|---|---|---|---|
+| `inprocess` | `node:vm` in the backend process — *not* a security boundary | ~0 ms | trusted code, quick previews |
+| `wasm` | WebAssembly module executed by `coral wasm run` | ~0.7 ms | custom WASI kernels (fuel + memory ceilings) |
+| `vmm` | **Full Linux MicroVM** on `/dev/kvm`, own kernel, no host filesystem | ~30 ms | untrusted code |
+| `container` | rootless Coral container (`--runtime oci`) | ~40 ms | untrusted code with a lighter footprint |
+
+`auto` picks the strongest runtime available on the host.
+
+### Verified isolation
+
+```bash
+$ coral run --rm --runtime vmm alpine:3.20 /bin/cat /proc/version
+Linux version 7.3.0-11-generic ...            # guest kernel, not the host's
+
+$ coral run --rm --runtime vmm alpine:3.20 /bin/ls /home
+                                                # empty — the host filesystem is invisible
+```
+
+### Why JavaScript does *not* run in WASM (yet)
+
+The WASM tier works, but it cannot host a JavaScript engine: **Coral's WASI runtime does not
+implement `poll_oneoff`**, and every JavaScript engine built on the Rust standard library pulls that
+symbol in through `std::sync::Once`/`LazyLock`. A plain `println!` binary boots in ~700 µs, but as
+soon as a JS engine is linked, the module fails to instantiate:
+
+```
+coral error: instantiate WebAssembly module: cannot find definition for import
+(wasi_snapshot_preview1, poll_oneoff)
+```
+
+So the design is: **WASM for compute kernels, Coral MicroVM for untrusted JavaScript.** The
+MicroVM is a real hardware-virtualized guest (own kernel, own rootfs, `--network none`), and it
+boots fast enough to be usable per node execution.
+
+---
+
+## Quick start
+
+```bash
+npm install
+npm run build          # core -> backend -> editor-ui
+npm start              # http://127.0.0.1:5678
+```
+
+Open <http://127.0.0.1:5678> — the editor UI is served by the backend.
+
+### Environment
+
+| Variable | Default | Meaning |
+|---|---|---|
+| `PORT` | `5678` | HTTP port |
+| `HOST` | `127.0.0.1` | bind address |
+| `AUTOLOOP_DATA` | `data/autoloop.db` | SQLite file |
+| `AUTOLOOP_STATIC` | `packages/editor-ui` | folder served as the editor UI |
+| `AUTOLOOP_VM_MODE` | `vmm` | `vmm` (MicroVM) or `oci` (container) for the JS sandbox |
+| `AUTOLOOP_VM_IMAGE` | `autoloop-js-runner:latest` | image used for the sandbox |
+| `AUTOLOOP_WASM_MODULE` | — | path to a WASI kernel for the `wasm` runtime |
+
+---
+
+## Deploy with Coral (no Docker)
+
+```bash
+# the sandbox image used by the Code node
+cargo build --release --target x86_64-unknown-linux-musl --manifest-path packages/js-runner/Cargo.toml
+coral build -f Coralfile.runner -t autoloop-js-runner:latest .
+
+# the backend stack
+coral build -f Coralfile -t autoloop:latest .
+coral compose up -d --build
+coral compose ps
+coral compose logs autoloop
+```
+
+`Coralfile` and `Coralfile.runner` are plain OCI build recipes — the same syntax Docker uses, but
+executed by the Coral runtime (rootless, no daemon privileges required).
+
+---
+
+## HTTP API
+
+| Method | Path | Purpose |
+|---|---|---|
+| `GET` | `/api/health` | liveness + uptime |
+| `GET` | `/api/nodes` | node type descriptors (the palette) |
+| `GET` | `/api/runtimes` | which code sandboxes are available |
+| `GET` `POST` | `/api/workflows` | list / create workflows |
+| `GET` `PUT` `DELETE` | `/api/workflows/:id` | read / update / delete |
+| `POST` | `/api/workflows/:id/run` | run a workflow (`mode`, `payload`, `startNode`) |
+| `GET` | `/api/workflows/:id/executions` | execution history of one workflow |
+| `GET` | `/api/executions` | execution history |
+| `GET` | `/api/executions/:id` | one execution (data, logs, error) |
+| `GET` | `/api/events` | SSE stream of execution events |
+| `POST` | `/webhook/:path` | webhook trigger, answered by a `Respond to Webhook` node |
+
+---
+
+## Node types
+
+Triggers: `manualTrigger`, `scheduleTrigger` (cron), `webhook`, `respondToWebhook`
+Data: `httpRequest`, `code`, `set`, `if`, `switch`, `merge`, `noOp`
+
+Expressions follow n8n's syntax: `{{ $json.field }}`, `{{ $('Node').first().json.x }}`,
+`{{ $now }}`, `{{ $execution.id }}`, `{{ $workflow.name }}`.
+
+---
+
+## Honest gap analysis vs. n8n
+
+**What already behaves like n8n:** the graph engine (branches, multi-input merge, retries, error
+policies, loop protection), the expression language, cron triggers, webhooks with a response node,
+execution history and a live event stream.
+
+**What is still missing to be a full n8n replacement:**
+
+1. **Node breadth** — n8n ships 400+ integrations and a node SDK; autoloop has 11 built-ins. This is
+   the single biggest gap and mostly a packaging problem: the node interface is already generic.
+2. **Editor polish** — the canvas works (drag, connect, parameters, live execution) but lacks
+   n8n's undo/redo, copy/paste, sub-workflows, sticky notes and grouping.
+3. **Production features** — authentication and user management, credential encryption, queue mode
+   with multiple workers, binary data storage, error workflows and "pin data".
+4. **Scale** — the engine is single-process and in-memory; n8n's queue mode is what makes it
+   horizontally scalable.
+
+**Realistic path:** the engine can reach n8n-like behaviour on the ~80 % core (graph, expressions,
+triggers, error handling). Closing the remaining gap is mostly node breadth and production
+hardening — not another rewrite of the engine.

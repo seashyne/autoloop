@@ -1,0 +1,28 @@
+name: autoloop
+
+services:
+  autoloop:
+    build:
+      context: .
+      dockerfile: Coralfile
+    image: autoloop:latest
+    restart: unless-stopped
+    ports:
+      - "5678:5678"
+    env_file:
+      - .env
+    environment:
+      - NODE_ENV=production
+      - PORT=5678
+      - HOST=0.0.0.0
+      - AUTOLOOP_DATA=/data/autoloop.db
+    volumes:
+      - autoloop_data:/data
+    healthcheck:
+      test: ["CMD-SHELL", "wget -qO- http://127.0.0.1:5678/api/health >/dev/null 2>&1 || exit 1"]
+      interval: 15s
+      timeout: 5s
+      retries: 3
+
+volumes:
+  autoloop_data:

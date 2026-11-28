@@ -1,0 +1,15 @@
+# Sandbox image for the autoloop Code node.
+#
+# Built with the Coral runtime (no Docker involved):
+#   coral build -f Coralfile.runner -t autoloop-js-runner:latest .
+#
+# The image carries a static musl build of the Boa-based JavaScript runner.
+# Coral starts it as a MicroVM (`--runtime vmm`), so user code runs on its
+# own kernel with no access to the host filesystem or network.
+
+FROM alpine:3.20
+
+COPY packages/js-runner/target/x86_64-unknown-linux-musl/release/autoloop-js-runner /usr/local/bin/autoloop-js-runner
+RUN chmod +x /usr/local/bin/autoloop-js-runner
+
+CMD ["/usr/local/bin/autoloop-js-runner"]
