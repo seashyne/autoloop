@@ -1,0 +1,35 @@
+name: CI
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+    branches: [main]
+
+jobs:
+  typescript:
+    name: TypeScript build
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+      - run: npm ci
+      - run: npm run typecheck
+      - run: npm run build
+
+  rust:
+    name: Rust sandbox runner
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: dtolnay/rust-toolchain@stable
+        with:
+          targets: x86_64-unknown-linux-musl
+      - name: Build the JavaScript runner
+        run: cargo build --release --target x86_64-unknown-linux-musl --manifest-path packages/js-runner/Cargo.toml
+      - name: Smoke test the runner
+        run: |
+          echo '{"code":"return $input.all().map((i) => ({ doubled: i.x * 2 }));","items":[{"x":3}]}' \
+            | ./packages/js-runner/target/x86_64-unknown-linux-musl/release/autoloop-js-runner
