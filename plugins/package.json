@@ -1,0 +1,5 @@
+{
+  "dependencies": {
+    "@autoloop/plugin-hello": "file:../../../../../tmp/plugin-publish-test/autoloop-plugin-hello-0.1.0.tgz"
+  }
+}

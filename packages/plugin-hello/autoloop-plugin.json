@@ -1,0 +1,7 @@
+{
+  "name": "autoloop-plugin-hello",
+  "version": "0.1.0",
+  "description": "Greets every incoming item — published as @autoloop/plugin-hello",
+  "type": "node",
+  "entry": "index.js"
+}

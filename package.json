@@ -9,7 +9,8 @@
     "packages/backend",
     "packages/editor-ui",
     "packages/sdk",
-    "packages/sdk-types"
+    "packages/sdk-types",
+    "packages/plugin-hello"
   ],
   "engines": {
     "node": ">=22.6.0"
@@ -28,7 +29,9 @@
     "build:sdk": "npm run build -w @autoloop/sdk",
     "build:types": "npm run build -w @autoloop/sdk-types",
     "publish:types": "npm run build -w @autoloop/sdk-types && npm publish -w @autoloop/sdk-types --access public",
-    "publish:sdk": "npm run build -w @autoloop/sdk && npm publish -w @autoloop/sdk --access public"
+    "publish:sdk": "npm run build -w @autoloop/sdk && npm publish -w @autoloop/sdk --access public",
+    "publish:all": "bash scripts/publish.sh",
+    "verify:publish": "node scripts/verify-npm-install.mjs"
   },
   "devDependencies": {
     "@types/node": "^22.10.2",
