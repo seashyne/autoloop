@@ -164,6 +164,42 @@ Full reference: [docs/plugins.md](docs/plugins.md) · release steps: [docs/publi
 
 ---
 
+## Run inside n8n (community node)
+
+A plugin written with `@autoloop/sdk` is not autoloop-only: the same node runs
+inside a real n8n instance as a community node.
+`packages/n8n-nodes-autoloop-hello` is such a package — it loads
+`@autoloop/plugin-hello` and hands n8n's execution context to it. The only
+translation needed: n8n 2.x returns `getInputData()` flat, autoloop returns one
+array of items per input.
+
+```bash
+# stage the package into an n8n user folder
+N8N_USER_FOLDER=/home/user/n8n-data npm run stage:n8n-node
+
+# run the end-to-end test against a live n8n
+N8N_URL=http://127.0.0.1:5680 npm run e2e:n8n
+```
+
+The test logs in, checks that the node type is registered, creates a workflow
+(`Manual Trigger → Greet (autoloop plugin) → No Operation`), runs it and
+asserts the plugin's output:
+
+```
+✓ node type "n8n-nodes-autoloop-hello.autoloopHello" exists — displayName: Greet (autoloop plugin)
+✓ execution finished successfully — status: success
+✓ the plugin produced its output — 1 item(s)
+✓ the greeting text is correct — สวัสดี, world!
+✓ the plugin ran the autoloop build — @autoloop/plugin-hello
+✓ a native n8n node received the item — noOp items: 1
+```
+
+Verified against n8n 2.49.8 (installed with
+`npm install n8n --ignore-scripts` plus `npm rebuild sqlite3` — the native
+sqlite3 binding is not built when install scripts are skipped).
+
+---
+
 ## HTTP API
 
 | Method | Path | Purpose |

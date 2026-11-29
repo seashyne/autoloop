@@ -31,10 +31,13 @@
     "publish:types": "npm run build -w @autoloop/sdk-types && npm publish -w @autoloop/sdk-types --access public",
     "publish:sdk": "npm run build -w @autoloop/sdk && npm publish -w @autoloop/sdk --access public",
     "publish:all": "bash scripts/publish.sh",
-    "verify:publish": "node scripts/verify-npm-install.mjs"
+    "verify:publish": "node scripts/verify-npm-install.mjs",
+    "stage:n8n-node": "node scripts/stage-n8n-node.mjs",
+    "e2e:n8n": "node scripts/n8n-e2e.mjs"
   },
   "devDependencies": {
     "@types/node": "^22.10.2",
+    "flatted": "^3.4.4",
     "typescript": "^5.9.2"
   }
 }

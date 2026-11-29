@@ -1,0 +1,38 @@
+{
+  "name": "n8n-nodes-autoloop-hello",
+  "version": "0.1.0",
+  "license": "Apache-2.0",
+  "description": "Runs autoloop plugins (written with @autoloop/sdk) inside n8n",
+  "keywords": [
+    "n8n-community-node-package",
+    "autoloop",
+    "workflow",
+    "automation"
+  ],
+  "homepage": "https://github.com/seashyne/autoloop#readme",
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/seashyne/autoloop.git",
+    "directory": "packages/n8n-nodes-autoloop-hello"
+  },
+  "main": "AutoloopHello.js",
+  "n8n": {
+    "n8nNodesApiVersion": 1,
+    "nodes": [
+      "AutoloopHello.js"
+    ]
+  },
+  "files": [
+    "AutoloopHello.js",
+    "adapter.js",
+    "icons/autoloop-hello.svg",
+    "README.md"
+  ],
+  "engines": {
+    "node": ">=22.6.0"
+  },
+  "dependencies": {
+    "@autoloop/plugin-hello": "^0.1.0",
+    "@autoloop/sdk": "^0.1.0"
+  }
+}
