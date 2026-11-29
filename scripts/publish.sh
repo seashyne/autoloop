@@ -37,8 +37,8 @@ publish_package() {
   local directory="$1"
   local name version published
 
-  name=$(node -p "require('$directory/package.json').name")
-  version=$(node -p "require('$directory/package.json').version")
+  name=$(node -p "require('./$directory/package.json').name")
+  version=$(node -p "require('./$directory/package.json').version")
   published=$(npm view "$name" version 2>/dev/null || true)
 
   if [ "$published" = "$version" ]; then
